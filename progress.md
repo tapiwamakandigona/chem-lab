@@ -894,3 +894,21 @@ PRE-PUSH OK.
   accepted tradeoff. Triangles identical per scene (geometry parity).
 - Visual parity: probe screenshot vs live indistinguishable on iodine-rate.
 - Gates 37/37 PASS (full canonical suite vs release dist), PRE-PUSH OK.
+
+## 2026-12-18 — deployment recovery investigation
+- VERIFIED: intended URL is chemlab.tapiwa.me (README/CI); it currently returns
+  Vercel HTTP 404 DEPLOYMENT_NOT_FOUND, not an Appwrite error page.
+- VERIFIED: run 33626200560 built and passed all probe shards, then failed
+  "Deploy to Appwrite"; logs are expired (GitHub HTTP 410), so the historical
+  upload failure's precise response is unknown.
+- VERIFIED: current public Appwrite client project returns HTTP 404
+  project_not_found. Restoring static hosting alone does not restore classroom
+  services; owner must confirm the backend configuration/access.
+- VERIFIED: unmodified lockfile now fails npm audit --audit-level=high.
+  Non-breaking npm audit fix clears high/critical advisories without changing
+  package.json, tests, gates, or audit threshold; four moderate advisories remain.
+- Added explicit Vercel Vite/static config and documented free-plan recovery
+  steps. No DNS, paid plan, workflow, backend data or domain was changed.
+- ASSUMED: linking this repository and the existing domain in the owner's
+  Vercel account can restore static hosting; dashboard access is unavailable,
+  so no deployment/live-success claim is made.

@@ -66,3 +66,47 @@ uv run python tests/run_gates.py
 The repository does not yet publish a project-level software licence. Bundled
 Inter and JetBrains Mono font files retain their SIL Open Font License terms;
 the complete upstream notices ship beside the font files.
+
+## Hosting recovery (Vercel)
+
+The intended production URL remains **https://chemlab.tapiwa.me/**. The
+repository now includes `vercel.json`: Vite builds `dist/`, existing files
+(including prerendered practical pages, fonts, and the service worker) are served
+normally, and unmatched paths reach the app's branded not-found view.
+
+To reconnect the site without changing DNS:
+
+1. In the existing Vercel account, choose **Add New → Project**, import
+   `tapiwamakandigona/chem-lab`, select the **Hobby/free** plan, and keep the
+   repository root, `npm run build`, and `dist` settings. Do not upgrade or
+   approve a paid plan. If a project already exists for this repo, reconnect its
+   Git repository instead of creating a duplicate.
+2. Select the recovery PR branch for a preview, review it, and set production
+   to `main` only after the existing checks pass. Vercel's Git integration builds
+   independently of GitHub Actions; a Vercel preview is **not** proof that the
+   chemistry gates or the existing Appwrite deployment job passed.
+3. In **Project → Settings → Domains**, attach `chemlab.tapiwa.me`. If it is
+   attached to another project, stop and inspect that project first; do not
+   delete it or change DNS blindly. The domain returned Vercel's
+   `DEPLOYMENT_NOT_FOUND` on 2026-12-18, so confirm ownership/routing in the
+   dashboard before any domain move.
+4. Open the live launcher, a practical, guide, and mocks; inspect console and
+   network errors, robots.txt and sitemap.xml, and compare the served JS filename
+   to `dist/index.html` from the deployed commit.
+
+**Remaining release blockers:** the existing GitHub Actions `deploy` job still
+uploads to Appwrite, not Vercel. Its September logs expired, so its historical
+exit code cannot be diagnosed more narrowly from logs. The public Appwrite
+project configured in `.env.production` returned `project_not_found` on
+2026-12-18; classroom/teacher features need the owner to confirm or restore that
+backend even after static hosting is repaired. Do not replace that project ID
+with a guess. Offline practicals remain independent of the classroom backend.
+
+After the owner confirms the Vercel project and domain, migrate the deployment
+job deliberately while preserving **all** build, audit, lint, model and browser
+gates and live verification. The connected GitHub App currently lacks Workflows
+write permission and cannot push workflow edits. No secrets are required for
+Vercel's Git-based static build; authenticated dashboard access is required to
+link the project/domain. A free Vercel CLI deployment would also require Vercel
+credentials; GitHub Pages would require Pages setup and deployment permissions.
+Neither is an authenticated-access-free recovery path here.
