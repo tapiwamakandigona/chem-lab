@@ -49,8 +49,8 @@ npm run dev        # local dev server
 npm run build      # production build to dist/
 ```
 
-Every experiment ships with a Playwright **gate** (`tests/gates/`) asserting the full user flow — from menu click to marked answer — plus mobile usability. CI runs all gates on every push and deploys only when green.
-The local runner stays serial because standalone gates share one probe port; GitHub Actions divides the same ordered 29-gate list into four isolated runner shards before the single deploy job.
+Every experiment ships with a Playwright **gate** (`tests/gates/`) asserting the full user flow — from menu click to marked answer — plus mobile usability. CI runs all gates on every pull request to `main` and on every push to `main`.
+The local runner stays serial because standalone gates share one probe port; GitHub Actions divides the same ordered gate list into isolated runner shards. Vercel deploys `main` itself; CI's final `verify-live` job then checks that https://chemlab.tapiwa.me serves the exact bundle CI built and gated.
 
 To run the same browser suite locally:
 
@@ -66,3 +66,32 @@ uv run python tests/run_gates.py
 The repository does not yet publish a project-level software licence. Bundled
 Inter and JetBrains Mono font files retain their SIL Open Font License terms;
 the complete upstream notices ship beside the font files.
+
+## Hosting (Vercel)
+
+Production is **https://chemlab.tapiwa.me/**, served by the Vercel project
+`chem-lab` through Vercel's Git integration (production branch `main`).
+`vercel.json` pins the build: framework Vite, install `npm ci`, build
+`npm run build` (runs `python3 tools/generate_static_routes.py`, standard
+library only, Python 3.9+, then `vite build`), output `dist/`. Existing files,
+including the prerendered `/practical/<id>/index.html`, `/guide`, `/mocks`,
+`/teach` and `/join` pages, fonts and the service worker, are served as files;
+other paths fall back to the app's branded not-found view. Node is pinned to
+22.x through `package.json` `engines`, matching CI.
+
+- Every pull request to `main` gets the full CI build + probe gates and a
+  Vercel preview deployment. Merge only when CI is green: Vercel deploys `main`
+  on push without waiting for GitHub Actions.
+- After a merge, the CI `verify-live` job waits up to 30 minutes for the live
+  site to serve the same `assets/main-*.js` CI built, then checks the
+  titration route, robots.txt and sitemap.xml.
+- No Vercel environment variables are required. The only build-time variables,
+  `VITE_APPWRITE_ENDPOINT` and `VITE_APPWRITE_PROJECT_ID`, come from the
+  committed `.env.production`. Setting different values in Vercel would change
+  the bundle hash and make `verify-live` fail.
+
+**Classroom backend:** the Appwrite project in `.env.production` returned
+`project_not_found` (2026-12-18) and Appwrite is no longer used for hosting.
+Offline practicals, the guide and mocks don't depend on it; the `/teach` and
+`/join` classroom features stay degraded until a backend is restored or
+replaced. Don't replace that project ID with a guess.

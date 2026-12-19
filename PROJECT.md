@@ -49,7 +49,9 @@ after first load. Loop runs until Tapiwa stops it.
   (2026-08-12)
 - Keep local probes serial because each owns port 8797. In GitHub Actions,
   shard the same canonical ordered gate list across isolated runners; deploy
-  only after every shard succeeds. Bound best-effort screenshot waits so a
+  only after every shard succeeds. Since 2026-12-19 Vercel deploys `main` on
+  push, so this holds by running every shard on the pull request and merging
+  only green PRs; post-merge `verify-live` confirms the served bundle. Bound best-effort screenshot waits so a
   slow software renderer cannot advance live simulations by minutes.
   (2026-08-12)
 - Keep each CI shard comfortably below its 75-minute job cap; isolate the

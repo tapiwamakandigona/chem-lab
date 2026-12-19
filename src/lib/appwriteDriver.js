@@ -32,10 +32,14 @@ const ASSIGNMENTS = 'assignments'
 const SUBMISSIONS = 'submissions'
 
 function readConfig() {
-  const env = import.meta.env ?? {}
+  // Read each key directly so Vite inlines just these two values. Copying the
+  // whole import.meta.env object would also bake in every VITE_* variable the
+  // build host exposes (Vercel adds VITE_VERCEL_GIT_COMMIT_SHA and friends),
+  // changing the bundle hash on every deployment so CI's verify-live job could
+  // never match the served bundle to dist.
   return {
-    endpoint: env.VITE_APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1',
-    project: env.VITE_APPWRITE_PROJECT_ID || '',
+    endpoint: import.meta.env?.VITE_APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1',
+    project: import.meta.env?.VITE_APPWRITE_PROJECT_ID || '',
   }
 }
 
