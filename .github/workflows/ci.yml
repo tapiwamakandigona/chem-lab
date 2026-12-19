@@ -50,6 +50,13 @@ jobs:
               )
           print(f"compressed app shell: {total} bytes")
           PY
+          # Inlining the whole import.meta.env object bakes host-specific
+          # VITE_* values (Vercel exposes VITE_VERCEL_*) into the bundle, so
+          # the deployed hash could never match dist in verify-live.
+          if grep -l 'VITE_' dist/assets/*.js; then
+            echo "dist inlines import.meta.env as an object; read VITE_* keys directly" >&2
+            exit 1
+          fi
 
       - name: Upload dist
         uses: actions/upload-artifact@v7
