@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -116,41 +118,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  deploy:
+  verify-live:
+    # Hosting is Vercel's Git integration (project `chem-lab`, production
+    # branch main, domain chemlab.tapiwa.me): every push to main is deployed by
+    # Vercel itself, independently of this workflow. Pull requests run the full
+    # build + probe gates above before merge; after a merge this job waits for
+    # Vercel's production deploy to serve exactly the bundle CI built and gated,
+    # then checks the public routes. No deploy secrets are needed. (The former
+    # Appwrite upload step was retired 2026-12-19: that host no longer exists.)
     needs: [build, probe-gates]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
-
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
 
-      - name: Deploy to Appwrite (chemlab.tapiwa.me)
-        env:
-          APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
-          APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
-        run: python3 tools/deploy.py
-
-      - name: Verify live
+      - name: Wait for Vercel production deploy and verify live
         run: |
           local_hash=$(grep -o 'assets/main-[^"]*\.js' dist/index.html | head -1)
           test -n "$local_hash"
-          for attempt in $(seq 1 12); do
-            live_html=$(curl --fail --silent --show-error https://chemlab.tapiwa.me/) || true
-            live_hash=$(printf '%s' "$live_html" | grep -o 'assets/main-[^"]*\.js' | head -1)
-            echo "attempt=$attempt local=$local_hash live=$live_hash"
+          # Vercel usually finishes long before the probe shards do; allow
+          # 30 minutes for a queued or slow production build.
+          deadline=$((SECONDS + 1800))
+          attempt=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            attempt=$((attempt + 1))
+            live_html=$(curl --fail --silent --show-error -H 'Cache-Control: no-cache' https://chemlab.tapiwa.me/) || true
+            live_hash=$(printf '%s' "$live_html" | grep -o 'assets/main-[^"]*\.js' | head -1) || true
+            echo "attempt=$attempt elapsed=${SECONDS}s local=$local_hash live=$live_hash"
             if [ "$local_hash" = "$live_hash" ]; then
               printf '%s' "$live_html" | grep -q '14 interactive Cambridge'
               ! printf '%s' "$live_html" | grep -Eq 'vendor-r3f|vendor-three|LabViewport-'
-              # --location: Appwrite 301-redirects extensionless routes to the
-              # trailing-slash directory URL; follow it to reach the route HTML.
+              # Vercel serves the prerendered practical/titration/index.html
+              # for the extensionless route directly; --location keeps the
+              # check valid if the host ever answers with a trailing-slash
+              # redirect instead (Appwrite used a 301).
               curl --fail --silent --show-error --location https://chemlab.tapiwa.me/practical/titration |
                 grep -q 'Acid-Base &amp; Redox Titration — ChemLab'
               curl --fail --silent --show-error https://chemlab.tapiwa.me/robots.txt |
@@ -161,7 +168,7 @@ jobs:
                 grep -q '<loc>https://chemlab.tapiwa.me/practical/iodine-rate</loc>'
               exit 0
             fi
-            sleep 10
+            sleep 20
           done
-          echo "live bundle did not converge to $local_hash" >&2
+          echo "live bundle did not converge to $local_hash within 30 minutes; check the Vercel deployment for this commit" >&2
           exit 1

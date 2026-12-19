@@ -49,8 +49,8 @@ npm run dev        # local dev server
 npm run build      # production build to dist/
 ```
 
-Every experiment ships with a Playwright **gate** (`tests/gates/`) asserting the full user flow — from menu click to marked answer — plus mobile usability. CI runs all gates on every push and deploys only when green.
-The local runner stays serial because standalone gates share one probe port; GitHub Actions divides the same ordered 29-gate list into four isolated runner shards before the single deploy job.
+Every experiment ships with a Playwright **gate** (`tests/gates/`) asserting the full user flow — from menu click to marked answer — plus mobile usability. CI runs all gates on every pull request to `main` and on every push to `main`.
+The local runner stays serial because standalone gates share one probe port; GitHub Actions divides the same ordered gate list into isolated runner shards. Vercel deploys `main` itself; CI's final `verify-live` job then checks that https://chemlab.tapiwa.me serves the exact bundle CI built and gated.
 
 To run the same browser suite locally:
 
@@ -67,46 +67,31 @@ The repository does not yet publish a project-level software licence. Bundled
 Inter and JetBrains Mono font files retain their SIL Open Font License terms;
 the complete upstream notices ship beside the font files.
 
-## Hosting recovery (Vercel)
+## Hosting (Vercel)
 
-The intended production URL remains **https://chemlab.tapiwa.me/**. The
-repository now includes `vercel.json`: Vite builds `dist/`, existing files
-(including prerendered practical pages, fonts, and the service worker) are served
-normally, and unmatched paths reach the app's branded not-found view.
+Production is **https://chemlab.tapiwa.me/**, served by the Vercel project
+`chem-lab` through Vercel's Git integration (production branch `main`).
+`vercel.json` pins the build: framework Vite, install `npm ci`, build
+`npm run build` (runs `python3 tools/generate_static_routes.py`, standard
+library only, Python 3.9+, then `vite build`), output `dist/`. Existing files,
+including the prerendered `/practical/<id>/index.html`, `/guide`, `/mocks`,
+`/teach` and `/join` pages, fonts and the service worker, are served as files;
+other paths fall back to the app's branded not-found view. Node is pinned to
+22.x through `package.json` `engines`, matching CI.
 
-To reconnect the site without changing DNS:
+- Every pull request to `main` gets the full CI build + probe gates and a
+  Vercel preview deployment. Merge only when CI is green: Vercel deploys `main`
+  on push without waiting for GitHub Actions.
+- After a merge, the CI `verify-live` job waits up to 30 minutes for the live
+  site to serve the same `assets/main-*.js` CI built, then checks the
+  titration route, robots.txt and sitemap.xml.
+- No Vercel environment variables are required. The only build-time variables,
+  `VITE_APPWRITE_ENDPOINT` and `VITE_APPWRITE_PROJECT_ID`, come from the
+  committed `.env.production`. Setting different values in Vercel would change
+  the bundle hash and make `verify-live` fail.
 
-1. In the existing Vercel account, choose **Add New → Project**, import
-   `tapiwamakandigona/chem-lab`, select the **Hobby/free** plan, and keep the
-   repository root, `npm run build`, and `dist` settings. Do not upgrade or
-   approve a paid plan. If a project already exists for this repo, reconnect its
-   Git repository instead of creating a duplicate.
-2. Select the recovery PR branch for a preview, review it, and set production
-   to `main` only after the existing checks pass. Vercel's Git integration builds
-   independently of GitHub Actions; a Vercel preview is **not** proof that the
-   chemistry gates or the existing Appwrite deployment job passed.
-3. In **Project → Settings → Domains**, attach `chemlab.tapiwa.me`. If it is
-   attached to another project, stop and inspect that project first; do not
-   delete it or change DNS blindly. The domain returned Vercel's
-   `DEPLOYMENT_NOT_FOUND` on 2026-12-18, so confirm ownership/routing in the
-   dashboard before any domain move.
-4. Open the live launcher, a practical, guide, and mocks; inspect console and
-   network errors, robots.txt and sitemap.xml, and compare the served JS filename
-   to `dist/index.html` from the deployed commit.
-
-**Remaining release blockers:** the existing GitHub Actions `deploy` job still
-uploads to Appwrite, not Vercel. Its September logs expired, so its historical
-exit code cannot be diagnosed more narrowly from logs. The public Appwrite
-project configured in `.env.production` returned `project_not_found` on
-2026-12-18; classroom/teacher features need the owner to confirm or restore that
-backend even after static hosting is repaired. Do not replace that project ID
-with a guess. Offline practicals remain independent of the classroom backend.
-
-After the owner confirms the Vercel project and domain, migrate the deployment
-job deliberately while preserving **all** build, audit, lint, model and browser
-gates and live verification. The connected GitHub App currently lacks Workflows
-write permission and cannot push workflow edits. No secrets are required for
-Vercel's Git-based static build; authenticated dashboard access is required to
-link the project/domain. A free Vercel CLI deployment would also require Vercel
-credentials; GitHub Pages would require Pages setup and deployment permissions.
-Neither is an authenticated-access-free recovery path here.
+**Classroom backend:** the Appwrite project in `.env.production` returned
+`project_not_found` (2026-12-18) and Appwrite is no longer used for hosting.
+Offline practicals, the guide and mocks don't depend on it; the `/teach` and
+`/join` classroom features stay degraded until a backend is restored or
+replaced. Don't replace that project ID with a guess.

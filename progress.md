@@ -912,3 +912,14 @@ PRE-PUSH OK.
 - ASSUMED: linking this repository and the existing domain in the owner's
   Vercel account can restore static hosting; dashboard access is unavailable,
   so no deployment/live-success claim is made.
+
+## 2026-12-19 — CI and hosting moved to Vercel
+- Owner created Vercel project `chem-lab` (Vite, git-linked, production branch
+  main) and attached chemlab.tapiwa.me. Appwrite hosting is gone for good.
+- ci.yml: added a `pull_request` trigger so build + all probe shards gate PRs
+  before merge; replaced the Appwrite `deploy` job with `verify-live`, which
+  waits up to 30 min for Vercel's production deploy to serve CI's bundle hash
+  and keeps every live check (marketing copy, no 3D preload, titration route,
+  robots, sitemap). Removed tools/deploy.py (only CI used it).
+- vercel.json now installs with `npm ci`; package.json pins Node 22.x so the
+  Vercel bundle is built from the same lockfile and Node major as CI.
