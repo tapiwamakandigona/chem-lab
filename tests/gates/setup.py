@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 DIST = os.environ.get("CHEMLAB_DIST", str(Path(__file__).resolve().parents[2] / "dist"))
 SHOTS = os.environ.get("CHEMLAB_SHOTS", str(Path(__file__).resolve().parents[2] / "test-results"))
@@ -123,7 +123,10 @@ with sync_playwright() as p:
     ))
 
     page.set_viewport_size({"width": 390, "height": 844})
-    time.sleep(0.3)
+    # set_viewport_size acknowledges the emulation command before a busy
+    # SwiftShader renderer necessarily lays out the new viewport. Await the
+    # root's actual width, not a fixed sleep or the panel assertion itself.
+    expect(page.locator("html")).to_have_css("width", "390px", timeout=TIMEOUT_MS)
     panel = page.locator('[data-testid="setup-panel"]').bounding_box()
     button = page.locator('[data-testid="setup-place-next"]').bounding_box()
     check("mobile setup panel fits width",
@@ -133,10 +136,21 @@ with sync_playwright() as p:
           button is not None and button["height"] >= 44, str(button))
     check("mobile setup has no horizontal overflow",
           page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"))
+    # The guide may remain open after a desktop-to-phone resize. Every inset
+    # corner of Place must still receive taps, not just its unobscured centre.
+    check("mobile setup action is not covered by the guide", page.locator(
+        '[data-testid="setup-place-next"]'
+    ).evaluate("""button => {
+        const r = button.getBoundingClientRect()
+        return [r.left + 8, r.right - 8].every(x =>
+            [r.top + 8, r.bottom - 8].every(y =>
+                button.contains(document.elementFromPoint(x, y))))
+    }"""))
     snap(page, "setup-mobile.png")
 
     # Short landscape phones must retain reachable setup actions.
     page.set_viewport_size({"width": 844, "height": 390})
+    expect(page.locator("html")).to_have_css("width", "844px", timeout=TIMEOUT_MS)
     page.locator('[data-testid="setup-place-next"]').scroll_into_view_if_needed()
     landscape_button = page.locator('[data-testid="setup-place-next"]').bounding_box()
     check("landscape setup control stays reachable",
@@ -147,6 +161,10 @@ with sync_playwright() as p:
     check("landscape setup has no horizontal overflow",
           page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"))
     snap(page, "setup-landscape.png")
+
+    # Do not leave an unrelated continuously-rendering WebGL scene alive
+    # while exercising the independent reduced-motion browser context.
+    page.close()
 
     # Reduced-motion users get immediate settle rather than the spring/snap.
     reduced = browser.new_page(

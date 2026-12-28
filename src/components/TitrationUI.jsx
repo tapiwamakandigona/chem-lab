@@ -171,7 +171,7 @@ export default function TitrationUI({ onBack }) {
           </div>
           <div
             data-testid="setup-panel"
-            className="absolute z-20 pointer-events-auto top-[6.1rem] left-1/2 -translate-x-1/2 w-[min(350px,calc(100%-1rem))] rounded-xl border border-lab-accent/35 bg-lab-panel/95 backdrop-blur-sm p-3 shadow-xl"
+            className="absolute z-30 pointer-events-auto top-[6.1rem] left-1/2 -translate-x-1/2 w-[min(350px,calc(100%-1rem))] rounded-xl border border-lab-accent/35 bg-lab-panel/95 backdrop-blur-sm p-3 shadow-xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
